@@ -26,6 +26,10 @@ Para compilar a base Android, use o Android Studio com o SDK indicado no [catál
 
 No macOS, abra `iosApp/iosApp.xcodeproj` no Xcode e selecione um simulador. Para executar os testes compartilhados no simulador iOS, use `./gradlew :shared:iosSimulatorArm64Test`.
 
+## Fluxo de demonstração
+
+O tema e a navegação com Navigation 3 são compartilhados. Na tela inicial, use um e-mail válido de exemplo, como `piloto@example.com`, e uma senha fictícia. Abra uma lista, conclua ou reabra um item e volte ao espaço para conferir a contagem. O login é local e as listas ficam em memória. Consulte o [registro da estrutura inicial](docs/estrutura-inicial.md) para retomar o trabalho.
+
 ## Decisões de arquitetura
 
 Consulte o [índice de ADRs](docs/adr/README.md) para entender as decisões do MVP e os detalhes técnicos ainda em aberto.
