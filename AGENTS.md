@@ -11,17 +11,33 @@ Estas instruções se aplicam ao repositório inteiro. O OurSpace usa Kotlin Mul
 
 ## Clean Architecture com Feature First
 
-Organize a lógica compartilhada em `shared/src/commonMain/kotlin/space/jacksonmonteiro/ourspace/`. Use `features/<feature>/` como unidade de organização. Crie as camadas conforme a feature precisar delas. Esta árvore ilustra a estrutura a adotar ao implementar as funcionalidades.
+Organize a lógica compartilhada em `shared/src/commonMain/kotlin/space/jacksonmonteiro/ourspace/`. Use `features/<feature>/` como unidade de organização. Crie as camadas conforme a feature precisar delas. Cada pasta de `features/` deve conter somente uma feature. Esta árvore ilustra a estrutura a adotar ao implementar as funcionalidades.
 
 ```text
 ourspace/
 ├── features/
-│   └── auth/
+│   ├── auth/
+│   │   ├── presentation/
+│   │   ├── domain/
+│   │   └── data/
+│   ├── spaces/
+│   │   ├── presentation/
+│   │   ├── domain/
+│   │   └── data/
+│   └── lists/
 │       ├── presentation/
 │       ├── domain/
 │       └── data/
 └── common/
+    ├── presentation/components/
+    ├── domain/
+    └── data/
 ```
+
+- Mantenha cada feature em uma pasta própria. No OurSpace, `spaces` contém espaços, membros e convites; `lists` contém listas, categorias, itens e recorrências. Não coloque código de listas dentro de `spaces`, nem o inverso.
+- Mantenha cada tela em seu próprio arquivo de apresentação. Um arquivo de tela deve declarar somente a tela e os componentes locais daquela tela; não use arquivos agregadores como `SpaceScreens.kt` para reunir telas de features diferentes.
+- Coloque componentes de UI em `common/presentation/components/` somente quando forem reutilizados por duas ou mais features. Componentes usados por uma única feature permanecem dentro dela.
+- Faça a composição entre features no ponto de entrada ou na navegação do app. Troque dados e ações por contratos e callbacks; não importe implementações de apresentação de uma feature dentro da outra.
 
 - **`presentation`** contém telas Compose, contratos MVI e ViewModels. Depende dos contratos e casos de uso do domínio.
 - **`domain`** contém modelos, regras de negócio, contratos de repositório e casos de uso. Mantenha essa camada independente de Android, Compose, Firebase e das implementações de dados. Use casos de uso para encapsular regras ou orquestrar operações quando isso der clareza ao fluxo.

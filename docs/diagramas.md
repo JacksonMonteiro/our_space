@@ -11,16 +11,21 @@ flowchart TD
     Login -->|Credenciais inválidas| Login
     Login -->|Login confirmado| Convite
     Sessao -->|Sim| Convite{"Há um convite a confirmar?"}
-    Convite -->|Sim| PIN["Informar o PIN do espaço"]
-    PIN -->|Entrada confirmada| Espacos["Tela inicial de espaços"]
+    Convite -->|Sim| Pendente["Home · Convite pendente"]
+    Pendente -->|Entrar| PIN["Informar o PIN do espaço uma vez"]
+    PIN -->|Entrada confirmada| Listas["Listas do espaço"]
+    Espacos["Tela inicial de espaços"]
     PIN -->|PIN incorreto| PIN
     PIN -->|Convite indisponível ou cancelado pelo convidado| Espacos
     Convite -->|Não| Espacos
     Espacos -->|Criar espaço| Criar["Criar espaço"]
-    Criar --> Listas["Listas do espaço"]
+    Criar --> Listas
     Espacos -->|Abrir espaço| Listas
     Espacos -->|Sair| Login
-    Listas -->|Somente o criador| Gerenciar["Gerar ou revogar convite"]
+    Listas --> Config["Configurações do espaço"]
+    Config -->|Administrador| Gerenciar["Renomear espaço"]
+    Listas --> Membros["Membros do espaço"]
+    Membros -->|Administrador| Convidar["Gerar ou revogar convite"]
     Listas -->|Qualquer membro| EditarLista["Criar, editar ou excluir lista"]
     Listas --> Tarefas["Abrir lista de tarefas"]
     Tarefas --> EditarTarefa["Criar, editar, excluir ou concluir tarefa"]
@@ -31,59 +36,119 @@ O app preserva o convite durante o login. As contas do piloto são provisionadas
 
 ## Modelo de dados
 
-```mermaid
-erDiagram
-    USUARIO ||--o{ MEMBRO : possui
-    ESPACO ||--|{ MEMBRO : inclui
-    ESPACO ||--o{ CONVITE : oferece
-    MEMBRO ||--o{ CONVITE : emite
-    ESPACO ||--o{ LISTA : agrupa
-    LISTA ||--o{ CATEGORIA : define
-    LISTA ||--o{ TAREFA : contem
-    CATEGORIA o|--o{ TAREFA : classifica
-```
+O [diagrama UML da modelagem Firestore](modelagem-firestore.mmd) detalha os objetos e suas cardinalidades. Consulte os [caminhos e campos dos documentos](modelagem-firestore.md).
 
-O modelo é lógico. O criador também é membro e tem a permissão exclusiva de emitir e revogar convites. Cada tarefa pode ter uma categoria da própria lista. A tarefa recorrente tem uma regra, uma data inicial e no máximo uma ocorrência aberta.
+```mermaid
+classDiagram
+    direction LR
+
+    class UsuarioAuth {
+        uid
+    }
+    class Perfil {
+        displayName
+    }
+    class IndiceDeEspaco {
+        joinedAt
+    }
+    class Espaco {
+        name
+        timeZone
+        pin
+        status
+        createdByUid
+    }
+    class Membro {
+        role
+        joinedAt
+        displayName
+    }
+    class Lista {
+        title
+        revision
+        status
+    }
+    class ExclusaoLista {
+        status
+        title
+        createdAt
+        completedAt
+    }
+    class Categoria {
+        name
+    }
+    class Tarefa {
+        title
+        categoryId
+        revision
+    }
+    class Recorrencia {
+        type
+        startDate
+        weekday
+    }
+    class OcorrenciaAberta {
+        id
+        dueDate
+    }
+    class UltimaConclusao {
+        occurrenceId
+        completedByUid
+        completedAt
+    }
+    class Convite {
+        token
+        createdAt
+        revokedAt
+        acceptedAt
+    }
+    class ComprovanteAceite {
+        uid
+        pinInformado
+    }
+
+    UsuarioAuth "1" --> "0..1" Perfil : identifica
+    UsuarioAuth "1" --> "0..*" IndiceDeEspaco : descobre
+    UsuarioAuth "1" --> "0..*" Membro : participa
+    IndiceDeEspaco "1" --> "1" Membro : espelha
+    Espaco "1" *-- "1..*" Membro : define acesso
+    Espaco "1" *-- "0..*" Lista : agrupa
+    Espaco "1" *-- "0..*" ExclusaoLista : registra a limpeza
+    Espaco "1" --> "0..*" Convite : recebe
+    Convite "1" --> "0..1" ComprovanteAceite : valida aceite
+    Lista "1" *-- "0..*" Categoria : define
+    Lista "1" *-- "0..*" Tarefa : contém
+    Tarefa "0..*" --> "0..1" Categoria : classifica
+    Tarefa "1" *-- "1" Recorrencia : segue
+    Tarefa "1" *-- "0..1" OcorrenciaAberta : mantém
+    Tarefa "1" *-- "0..1" UltimaConclusao : registra
+```
 
 ## Convite, revogação e entrada no espaço
 
 ```mermaid
 sequenceDiagram
-    actor C as Criador
-    participant F as Cloud Functions
-    participant D as Firestore
-    actor M as Convidado
-    participant A as App do convidado
-    participant S as Firebase Authentication
+    actor A as Administrador
+    participant D as Firestore e regras
+    actor B as Convidado
+    participant App as App do convidado
 
-    C->>F: Solicita link para o espaço
-    F->>D: Confirma criador e registra convite com validade de até 24 h
-    F-->>C: Entrega link de uso único
-    C-->>M: Envia o link e informa o PIN separadamente
-    opt Criador revoga o convite antes do aceite
-        C->>F: Solicita revogação
-        F->>D: Confirma criador e revoga o convite
-    end
-    M->>A: Abre o link
-    opt Sem sessão válida
-        M->>A: Informa e-mail e senha
-        A->>S: Autentica a conta provisionada
-        S-->>A: Confirma a sessão
-    end
-    M->>A: Informa o PIN do espaço
-    A->>F: Envia referência do convite e PIN com sessão autenticada
-    F->>D: Lê os dados do convite e do espaço na transação
-    alt Link válido e PIN correto
-        F->>D: Consome convite e cria associação na mesma transação
-        F-->>A: Confirma entrada
-        A-->>M: Mostra o espaço na tela inicial
-    else Convite indisponível ou PIN incorreto
-        F-->>A: Recusa a operação
-        A-->>M: Informa que não foi possível entrar
+    A->>D: Cria o convite pelo app
+    A-->>B: Compartilha o link e informa o PIN separadamente
+    B->>App: Abre o link e faz login se necessário
+    App-->>B: Mostra convite pendente na Home
+    B->>App: Toca em Entrar e informa o PIN
+    App->>D: Envia o lote de aceite
+    alt Convite válido e PIN correto
+        D-->>App: Consumo, associação e índice confirmados juntos
+        App-->>B: Abre o espaço
+    else PIN incorreto ou convite indisponível
+        D-->>App: Recusa o lote
+        App-->>B: Mostra o erro
     end
 ```
 
-O PIN pertence ao espaço. Uma tentativa com PIN incorreto não consome o convite.
+O PIN é solicitado no primeiro aceite. Nas visitas seguintes, o vínculo confirma o acesso.
 
 ## Estados da tarefa
 
@@ -103,10 +168,14 @@ stateDiagram-v2
     Pendente --> Recorrencia: Conclusão confirmada
     Atrasada --> Recorrencia: Conclusão confirmada
     Recorrencia --> Concluida: Tarefa avulsa
-    Recorrencia --> Programada: Primeira data da regra após a conclusão
+    Recorrencia --> Concluida: Recorrente com próxima data futura
+    Concluida --> Pendente: Chega a próxima data no fuso do espaço
+    Concluida --> Pendente: Desfazer conclusão restaura ocorrência anterior
 ```
 
 A interface mantém um aviso discreto de atraso e o vencimento original até a conclusão. Se uma tarefa vence na segunda-feira da semana 1 e é concluída na terça-feira da semana 2, a próxima data é a segunda-feira da semana 3. A regra também vale para a recorrência de 30 dias, contada a partir da primeira data programada.
+
+Na lista, **Pendentes** e **Concluídas** são subdivididas em **Avulsas**, **Semanais** e **A cada 30 dias**, exibindo apenas grupos com itens. O estado recorrente concluído usa `lastCompletion` combinado com o vencimento futuro da próxima ocorrência. Ao chegar o dia desse vencimento, a UI volta a habilitar a conclusão sem alterar o documento no Firestore.
 
 ## Conclusão em dois dispositivos
 
@@ -114,7 +183,7 @@ A interface mantém um aviso discreto de atraso e o vencimento original até a c
 sequenceDiagram
     participant A as App do membro A
     participant B as App do membro B
-    participant F as Cloud Function
+    participant F as Transação no Firestore
     participant D as Firestore
 
     A->>D: Observa a lista aberta

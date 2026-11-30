@@ -7,5 +7,7 @@
 | [003 — Colaboração online e conclusão transacional](003-colaboracao-e-recorrencia.md) | Aceito |
 | [004 — Acesso por espaço e categorias por lista](004-escopo-de-listas-e-categorias.md) | Aceito |
 | [005 — Navegação compartilhada com Navigation 3](005-navegacao-compartilhada.md) | Aceito |
+| [006 — Modelagem de espaços e listas no Firestore](006-modelagem-firestore.md) | Aceito |
+| [007 — Piloto Spark com operações no aplicativo](007-piloto-spark.md) | Aceito para implementação |
 
 O [README do projeto](../../README.md) resume o MVP e os passos para executar a base do app.

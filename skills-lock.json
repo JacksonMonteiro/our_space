@@ -14,6 +14,13 @@
       "sourceType": "github",
       "skillPath": "skills/mermaid-diagrams/SKILL.md",
       "computedHash": "c425d7bc17756e5c0538e57286a008b18a45d0967401695c003692badf0cb37a"
+    },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "commit": "8dcc92c1970fa40d204dcdcce42bda9862371501",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "aebf31005304471faf17d97d04255fb141340110b5316f29f622eb4cb61ec76d"
     }
   }
 }

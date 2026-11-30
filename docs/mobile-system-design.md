@@ -2,13 +2,13 @@
 
 O MVP permite que casais de 20 a 35 anos organizem tarefas de casa em um espaço privado. A primeira jornada é criar o espaço, convidar outra pessoa pelo app e compartilhar uma lista de tarefas categorizadas, avulsas ou recorrentes.
 
-A regra de recorrência, o convite pelo app e as permissões de edição e conclusão foram definidos com o responsável pelo produto. As escolhas técnicas estão registradas como propostas nas [ADRs](adr/README.md). O repositório já tem a base Kotlin Multiplatform com Compose para Android e iOS.
+A regra de recorrência, o convite pelo app e as permissões de edição e conclusão foram definidos com o responsável pelo produto. As escolhas técnicas estão registradas nas [ADRs](adr/README.md). O repositório já tem a base Kotlin Multiplatform com Compose para Android e iOS.
 
 ## Jornada do MVP
 
 1. Entrar com e-mail e senha. Na rodada inicial de testes, as contas são provisionadas pela equipe. O app restaura a sessão e oferece a opção de sair.
-2. Criar um espaço ou entrar com um código de convite. O criador gera o código pelo app e pode compartilhá-lo pelo menu do sistema. A pessoa convidada insere o código no app e vê o espaço ao aceitar.
-3. Criar e abrir uma lista no espaço. Qualquer membro pode criar, editar e concluir tarefas. A edição exige um título e uma categoria em texto. A tarefa avulsa pode ter vencimento. A recorrente exige a primeira data válida para a regra escolhida.
+2. Ver **Meus espaços**. Uma conta sem espaços pode criar o primeiro. Ao abrir um link, o app preserva o convite durante o login e exibe um cartão **Convite pendente** na Home.
+3. Tocar em **Entrar** no cartão e digitar o PIN fixo recebido separadamente. Um aceite confirmado abre o espaço e substitui o convite pendente pela associação permanente. Nas visitas seguintes, a conta abre o espaço diretamente. Dentro do espaço, **Listas** reúne as listas e tarefas, **Configurações** permite renomear o espaço e **Membros** reúne a gestão de convites. Promoção e exclusão de espaços ficam como operações manuais no piloto Spark.
 4. A lista mostra o vencimento e um aviso discreto de atraso. Quando uma alteração é confirmada pelo servidor, os membros conectados que estão com a lista aberta recebem a atualização.
 
 Cadastro público e recuperação de senha pelo app, listas de mercado com comportamento próprio, lembretes por push e escrita offline ficam para depois do piloto privado. O provisionamento e a recuperação assistida precisam estar disponíveis aos participantes do piloto.
@@ -22,32 +22,41 @@ Cadastro público e recuperação de senha pelo app, listas de mercado com compo
 - Exemplo de aceite. Uma tarefa vence na segunda da semana 1. Na segunda da semana 2, continua atrasada desde a semana 1. Se for concluída na terça da semana 2, a próxima data é a segunda da semana 3.
 - Propostas do MVP. Alterar título ou categoria preserva a ocorrência aberta. Alterar a regra ou o vencimento reprograma explicitamente a ocorrência aberta a partir da data selecionada. Uma tarefa avulsa sem vencimento permanece pendente até ser concluída.
 
+## Apresentação das tarefas
+
+- A lista separa tarefas **Pendentes** das **Concluídas**. Dentro de cada seção, mostra apenas os grupos que têm itens, usando as frequências existentes: **Avulsas**, **Semanais** e **A cada 30 dias**. Os prazos são ordenados dentro de cada grupo, com itens sem data no fim.
+- Tarefas avulsas concluídas permanecem em **Concluídas**. Para recorrências, a conclusão grava `lastCompletion` e cria a próxima `openOccurrence`; a UI mantém a tarefa em **Concluídas** enquanto a próxima data ainda é futura no fuso do espaço. No próprio dia previsto, ela passa a **Pendentes** e pode ser concluída novamente.
+- A caixa de seleção também permite desfazer uma conclusão. O app restaura o ID e o prazo da ocorrência anterior por transação, removendo `lastCompletion`. O próximo toque conclui a ocorrência restaurada. Conclusões novas guardam o prazo anterior para que a reversão preserve a data original.
+- O prazo é escolhido por calendário. A interface mostra `dd/MM/yyyy`, enquanto o Firestore conserva a data civil ISO `yyyy-MM-dd`; a conversão do seletor usa UTC para não deslocar o dia por fuso horário.
+- A tela atualiza a data do espaço periodicamente enquanto está aberta. Isso aplica a mudança de seção sem gravação agendada no servidor, preservando o funcionamento no plano Spark.
+
+## Apresentação das telas
+
+- As telas de espaços, listas e itens seguem o arquivo aprovado no [Penpot](https://design.penpot.app/?screen=workspace&team-id=7cd71457-8d32-8044-8008-54cb9e759c9b&file-id=e7ca6b81-c0d3-8029-8009-06ca5d5be480&page-id=e7ca6b81-c0d3-8029-8009-06ca5d5be481), aplicando os tokens de cor já definidos pelo tema do app e componentes Material 3.
+- A apresentação prioriza cards com contorno fino, cantos arredondados, hierarquia tipográfica, espaçamento lateral de 20 dp, áreas de conteúdo limitadas em telas largas e ações primárias em botões flutuantes estendidos. A navegação por abas, configurações, membros, convites e formulários existentes permanece nos fluxos atuais.
+- Os cards de espaço mostram a quantidade de listas ativas após a consulta ficar pronta. Os cards de lista mostram tarefas pendentes pela regra de ocorrência no fuso do espaço. A lista aberta mostra totais de pendentes e concluídas e mantém os grupos por frequência.
+- Contadores só exibem números confirmados em `ReadState.Ready`; durante carregamento, sem conexão ou em falha, a interface comunica o estado em vez de apresentar zero. A lista/tarefas já são consultas observáveis do repositório; a contagem não altera documentos ou regras do Firestore.
+- A tela de listas coleta tarefas das listas visíveis para atualizar seus subtotais. Observar a quantidade de leituras no piloto conforme o número de listas por espaço.
+- As telas e regras seguem a separação por feature: `spaces` cuida de espaços, membros e convites; `lists` cuida de listas, categorias, itens e recorrências. O app conecta essas telas na raiz da navegação por slots e callbacks. Componentes usados nas duas features ficam em `common/presentation/components`; componentes de uso local permanecem junto da tela.
+
 ## Arquitetura e dados
 
-A UI e os ViewModels ficam no módulo compartilhado. O ViewModel recebe ações e expõe estado observável. Repositórios traduzem os dados remotos e expõem operações do produto. As integrações Firebase usam os SDKs oficiais por plataforma através de adaptadores. A regra que confirma uma conclusão e calcula a próxima data pertence ao servidor. Consulte a [ADR de stack](adr/001-stack-e-arquitetura.md) e a [ADR de colaboração](adr/003-colaboracao-e-recorrencia.md).
+A UI e os ViewModels ficam no módulo compartilhado, organizados por feature em `features/spaces` e `features/lists`. Cada feature mantém seus próprios modelos de domínio, contratos de repositório, ViewModels, telas e adaptadores de dados. O app compõe as duas features no ponto de navegação; componentes visuais realmente reutilizados ficam em `common/presentation/components`. Os repositórios traduzem os dados remotos e expõem operações do produto. As integrações Firebase usam os SDKs oficiais por plataforma através de adaptadores. No piloto Spark, o app calcula a próxima ocorrência e executa as operações diretamente no Firestore. As regras de segurança do Firestore autorizam as leituras e escritas. Consulte a [ADR de stack](adr/001-stack-e-arquitetura.md) e a [ADR de colaboração](adr/003-colaboracao-e-recorrencia.md).
 
-| Dado | Identidade e campos principais |
-|---|---|
-| Usuário | UID do Firebase Auth e nome de exibição. O e-mail permanece no Auth. |
-| Espaço | ID, nome e fuso IANA sugerido pelo dispositivo na criação. O fuso fica fixo no piloto. |
-| Membro | Par espaço e UID, com papel de proprietário ou membro. Um usuário pode participar de vários espaços. |
-| Convite | Espaço, hash do código, autor, expiração e estado. Um código permite um único aceite. |
-| Lista | ID, espaço e título. |
-| Tarefa | ID, lista, título, categoria, regra de repetição, data inicial, ID e vencimento da ocorrência atual, revisão e última conclusão confirmada. |
-
-Estrutura Firestore proposta. `users/{uid}` guarda o perfil próprio. `spaces/{spaceId}/members/{uid}` controla acesso e `users/{uid}/memberships/{spaceId}` permite descobrir os espaços da sessão. O servidor mantém os dois em uma transação. Listas e tarefas ficam em `spaces/{spaceId}/lists/{listId}/tasks/{taskId}`, com as listas nos documentos pais. O MVP guarda a última conclusão na tarefa. O histórico completo pode ser acrescentado se virar requisito.
+O [modelo do Firestore](modelagem-firestore.md) define documentos, campos, consultas e transações. O [UML](modelagem-firestore.mmd) mostra as relações entre os objetos do banco.
 
 ## Operações e acesso
 
-| Operação | Entrada e resultado |
+| Operação | Comportamento no piloto Spark |
 |---|---|
-| Criar espaço | Nome e fuso. Retorna o ID do espaço e cria a associação do proprietário. |
-| Criar convite | ID do espaço. Apenas o proprietário recebe o código para compartilhar. |
-| Aceitar convite | Código e sessão autenticada. Retorna o ID do espaço após consumir o convite e criar a associação. |
-| Criar ou editar lista e tarefa | IDs do espaço e da lista conforme a operação, campos editáveis e revisão esperada na edição. Retorna o ID e a revisão confirmada. |
-| Concluir tarefa | IDs do espaço, lista, tarefa e ocorrência. Retorna a conclusão confirmada ou a ocorrência atual se o pedido ficou desatualizado. |
+| Criar espaço | O app grava espaço, vínculo de administrador e índice privado em uma escrita atômica. |
+| Renomear espaço | O administrador atualiza o nome direto pelo app. |
+| Criar ou revogar convite | O administrador gerencia o link no app. O token aleatório identifica o convite de uso único, válido por até 24 horas. |
+| Aceitar convite | O convidado autenticado informa o PIN ao tocar em **Entrar**. As regras verificam o PIN e o convite. A gravação cria o vínculo e o índice e consome o convite de uma vez. |
+| Gerenciar listas e tarefas | Membros operam dentro do espaço. Concluir ou desfazer a conclusão usa transações que conferem o ID e atualizam a ocorrência junto com o marcador de conclusão. |
+| Promover membro ou excluir espaço | Operação manual no Firebase, incluindo remoção de subcoleções e associações quando aplicável. |
 
-As operações de escrita passam por funções autenticadas. Cada função checa a associação ativa e valida os dados antes de escrever. As regras do Firestore autorizam a leitura dos dados compartilhados somente aos membros e negam escrita direta dos clientes. A listagem de espaços parte do índice privado do usuário. Convites são consultados pelo servidor. Uma rejeição por sessão, acesso, conflito ou indisponibilidade recebe uma mensagem que indica como retomar o fluxo.
+Criação de espaço, convites e gerenciamento de listas e itens usam o SDK Firestore no Android. A exclusão da lista é retomável pelo app e remove tarefas e categorias antes do documento pai. Veja o [ADR 007](adr/007-piloto-spark.md).
 
 ## Rede, desempenho e validação
 
@@ -61,3 +70,6 @@ As operações de escrita passam por funções autenticadas. Cada função checa
 
 - [ADRs](adr/README.md)
 - [Diagramas de navegação, dados e recorrência](diagramas.md)
+- [Ponto de retomada da apresentação de tarefas](retomada-2026-11-30-tarefas.md)
+- [Ponto de retomada da migração do layout](retomada-2026-11-30-layout.md)
+- [Ponto de retomada da separação por feature](retomada-2026-11-30-features.md)

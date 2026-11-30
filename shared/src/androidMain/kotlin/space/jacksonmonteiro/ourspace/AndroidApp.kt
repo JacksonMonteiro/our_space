@@ -1,0 +1,67 @@
+package space.jacksonmonteiro.ourspace
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.functions.FirebaseFunctions
+import space.jacksonmonteiro.ourspace.features.auth.data.FirebaseAuthRepository
+import space.jacksonmonteiro.ourspace.features.lists.data.FirestoreListRepository
+import space.jacksonmonteiro.ourspace.features.spaces.data.FirestoreSpaceRepository
+
+/** Entrega os adaptadores Android do Firebase à interface compartilhada. */
+@Composable
+fun AndroidApp(
+    pendingInvite: String?, useEmulator: Boolean, clearInvite: () -> Unit,
+    emulatorHost: String, saveInvite: (String) -> Unit, shareInvite: (String) -> Unit,
+) {
+    val context = LocalContext.current.applicationContext
+    val services = remember(useEmulator) { FirebaseServices.get(context, useEmulator, emulatorHost) }
+    App(services.auth, services.spaces, services.lists, pendingInvite, clearInvite, saveInvite, shareInvite)
+}
+
+/** Configura os SDKs uma vez antes de registrar os primeiros listeners. */
+private class FirebaseServices(
+    val auth: FirebaseAuthRepository,
+    val spaces: FirestoreSpaceRepository,
+    val lists: FirestoreListRepository,
+) {
+    companion object {
+        private var current: FirebaseServices? = null
+
+        fun get(context: Context, emulator: Boolean, emulatorHost: String): FirebaseServices = current ?: run {
+            val app = if (emulator) {
+                FirebaseApp.initializeApp(
+                    context,
+                    FirebaseOptions.Builder()
+                        .setApplicationId("1:123456789:android:1234567890abcdef")
+                        .setApiKey("demo-ourspace-key")
+                        .setProjectId("demo-ourspace")
+                        .build(),
+                    "ourspace-emulator",
+                )
+            } else FirebaseApp.getInstance()
+            val auth = FirebaseAuth.getInstance(app)
+            val db = FirebaseFirestore.getInstance(app)
+            val functions = FirebaseFunctions.getInstance(app)
+            if (emulator) {
+                auth.useEmulator(emulatorHost, 9099)
+                db.useEmulator(emulatorHost, 8080)
+                functions.useEmulator(emulatorHost, 5001)
+            }
+            db.firestoreSettings = FirebaseFirestoreSettings.Builder(db.firestoreSettings)
+                .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build()
+            FirebaseServices(
+                FirebaseAuthRepository(auth),
+                FirestoreSpaceRepository(db, functions),
+                FirestoreListRepository(db),
+            ).also { current = it }
+        }
+    }
+}

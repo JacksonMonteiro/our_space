@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    id("com.google.gms.google-services")
 }
 
 kotlin {
@@ -17,6 +18,10 @@ dependencies {
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
+
+    /* Firebase */
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
 }
 
 android {
@@ -36,7 +41,17 @@ android {
         }
     }
     buildTypes {
+        debug {
+            val emulator = providers.gradleProperty("ourspaceFirebaseEmulator").orNull == "true"
+            buildConfigField("boolean", "FIREBASE_EMULATOR", emulator.toString())
+            val emulatorHost = if (providers.gradleProperty("ourspaceFirebaseReverse").orNull == "true") "127.0.0.1" else "10.0.2.2"
+            buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$emulatorHost\"")
+            manifestPlaceholders["firebaseEmulatorCleartext"] = emulator.toString()
+        }
         release {
+            buildConfigField("boolean", "FIREBASE_EMULATOR", "false")
+            buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"10.0.2.2\"")
+            manifestPlaceholders["firebaseEmulatorCleartext"] = "false"
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -50,5 +65,6 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }

@@ -1,0 +1,84 @@
+classDiagram
+    direction LR
+
+    class UsuarioAuth {
+        uid
+    }
+    class Perfil {
+        displayName
+    }
+    class IndiceDeEspaco {
+        joinedAt
+    }
+    class Espaco {
+        name
+        timeZone
+        pin
+        status
+        createdByUid
+    }
+    class Membro {
+        role
+        joinedAt
+        displayName
+    }
+    class Lista {
+        title
+        revision
+        status
+    }
+    class ExclusaoLista {
+        status
+        title
+        createdAt
+        completedAt
+    }
+    class Categoria {
+        name
+    }
+    class Tarefa {
+        title
+        categoryId
+        revision
+    }
+    class Recorrencia {
+        type
+        startDate
+        weekday
+    }
+    class OcorrenciaAberta {
+        id
+        dueDate
+    }
+    class UltimaConclusao {
+        occurrenceId
+        completedByUid
+        completedAt
+        dueDate
+    }
+    class Convite {
+        token
+        createdAt
+        revokedAt
+        acceptedAt
+    }
+    class ComprovanteAceite {
+        uid
+        pinInformado
+    }
+
+    UsuarioAuth "1" --> "0..1" Perfil : identifica
+    UsuarioAuth "1" --> "0..*" IndiceDeEspaco : descobre
+    UsuarioAuth "1" --> "0..*" Membro : participa
+    IndiceDeEspaco "1" --> "1" Membro : espelha
+    Espaco "1" *-- "1..*" Membro : define acesso
+    Espaco "1" *-- "0..*" Lista : agrupa
+    Espaco "1" *-- "0..*" ExclusaoLista : registra a limpeza
+    Espaco "1" --> "0..*" Convite : recebe
+    Convite "1" --> "0..1" ComprovanteAceite : valida aceite
+    Lista "1" *-- "0..*" Categoria : define
+    Lista "1" *-- "0..*" Tarefa : contém
+    Tarefa "0..*" --> "0..1" Categoria : classifica
+    Tarefa "1" *-- "1" Recorrencia : segue
+    Tarefa "1" *-- "0..1" OcorrenciaAberta : mantém
+    Tarefa "1" *-- "0..1" UltimaConclusao : registra

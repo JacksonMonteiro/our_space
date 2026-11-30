@@ -19,3 +19,7 @@ A Cloud Function de aceite verifica a conta autenticada, a validade do link pelo
 Um código digitado manualmente dispensaria o reconhecimento de links nas duas plataformas e acrescentaria uma etapa de digitação. O link com PIN exige configurar o encaminhamento para o app em Android e iOS e proteger a validação no servidor. O formato do PIN, sua política de tentativas e a configuração dos links serão definidos na implementação.
 
 [Gerenciamento de sessões do Firebase Authentication](https://firebase.google.com/docs/auth/admin/manage-sessions) · [Transações do Firestore](https://firebase.google.com/docs/firestore/manage-data/transactions)
+
+A política de papéis administrativos foi atualizada no [ADR 006](006-modelagem-firestore.md).
+
+A estratégia de execução para o piloto foi atualizada no [ADR 007](007-piloto-spark.md).

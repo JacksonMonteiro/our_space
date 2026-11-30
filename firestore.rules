@@ -1,0 +1,276 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function spacePath(space) { return /databases/$(database)/documents/spaces/$(space); }
+    function memberPath(space, uid) { return /databases/$(database)/documents/spaces/$(space)/members/$(uid); }
+    function indexPath(space, uid) { return /databases/$(database)/documents/users/$(uid)/memberships/$(space); }
+    function invitePath(token) { return /databases/$(database)/documents/invites/$(token); }
+    function proofPath(token, uid) { return /databases/$(database)/documents/invites/$(token)/acceptance/$(uid); }
+    function validToken(token) { return token is string && token.matches('^[A-Za-z0-9_-]{43}$'); }
+    function activeMember(space) {
+      return signedIn() && get(spacePath(space)).data.status == 'active'
+        && exists(memberPath(space, request.auth.uid));
+    }
+    function admin(space) {
+      return activeMember(space) && get(memberPath(space, request.auth.uid)).data.role in ['admin', 'owner'];
+    }
+    function newSpaceAdmin(space, uid) {
+      let path = spacePath(space);
+      let next = getAfter(path).data;
+      return !exists(path) && next.createdByUid == uid
+        && next.status == 'active' && next.createdAt == request.time;
+    }
+    function available(invite) {
+      return invite.createdAt + duration.value(24, 'h') > request.time && invite.revokedAt == null && invite.acceptedByUid == null;
+    }
+    function accepting(space, token, uid) {
+      let path = invitePath(token);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return validToken(token) && before.spaceId == space && available(before)
+        && after.acceptedByUid == uid && after.acceptedAt == request.time;
+    }
+    function matchingMembership(space, uid, token, role) {
+      let membership = getAfter(memberPath(space, uid)).data;
+      let index = getAfter(indexPath(space, uid)).data;
+      return membership.role == role && membership.joinedAt == request.time
+        && index.joinedAt == request.time
+        && membership.get('sourceInvite', null) == token && index.get('sourceInvite', null) == token;
+    }
+
+    function listPath(space, list) {
+      return /databases/$(database)/documents/spaces/$(space)/lists/$(list);
+    }
+    function deletionPath(space, list) {
+      return /databases/$(database)/documents/spaces/$(space)/listDeletions/$(list);
+    }
+    function activeList(space, list) {
+      return get(listPath(space, list)).data.status == 'active'
+        && getAfter(listPath(space, list)).data.status == 'active';
+    }
+    function deletingList(space, list) {
+      return get(listPath(space, list)).data.status == 'deleting'
+        && get(deletionPath(space, list)).data.status == 'pending';
+    }
+    function title(value) {
+      return value is string && value.size() >= 1 && value.size() <= 120 && value.matches('.*[^ ].*');
+    }
+    function initialRevision(data) {
+      return data.revision == 1 && data.createdAt == request.time && data.updatedAt == request.time;
+    }
+    function advancedRevision() {
+      return request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedAt == request.time;
+    }
+    function date(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function validRule(rule) {
+      return (rule.type == 'once' && rule.keys().hasOnly(['type']))
+        || (rule.type == 'weekly' && rule.keys().hasOnly(['type', 'startDate', 'weekday'])
+          && date(rule.startDate) && rule.weekday is int && rule.weekday >= 1 && rule.weekday <= 7)
+        || (rule.type == 'every30Days' && rule.keys().hasOnly(['type', 'startDate']) && date(rule.startDate));
+    }
+    function validOccurrence(value, rule) {
+      return value is map && value.keys().hasOnly(['id', 'dueDate'])
+        && value.id is string && value.id.size() > 0 && value.id.size() <= 128
+        && (date(value.dueDate) || (rule.type == 'once' && value.dueDate == null));
+    }
+    function validSchedule(data) {
+      return validRule(data.recurrence) && validOccurrence(data.openOccurrence, data.recurrence)
+        && (data.recurrence.type == 'once' || data.openOccurrence.dueDate == data.recurrence.startDate);
+    }
+    function validTaskCategory(data, space, list) {
+      return data.get('categoryId', null) == null || (data.categoryId is string
+        && data.categoryId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && exists(/databases/$(database)/documents/spaces/$(space)/lists/$(list)/categories/$(data.categoryId)));
+    }
+    function editTask() {
+      let next = request.resource.data;
+      return next.diff(resource.data).affectedKeys().hasOnly(
+          ['title', 'categoryId', 'recurrence', 'openOccurrence', 'revision', 'updatedAt'])
+        && ((next.recurrence == resource.data.recurrence
+          && next.get('openOccurrence', null) == resource.data.get('openOccurrence', null))
+          || (validSchedule(next) && (resource.data.get('openOccurrence', null) == null
+            || next.openOccurrence.id != resource.data.openOccurrence.id)));
+    }
+    function completeTask() {
+      let before = resource.data;
+      let next = request.resource.data;
+      let completion = next.lastCompletion;
+      return next.diff(before).affectedKeys().hasOnly(['openOccurrence', 'lastCompletion', 'revision', 'updatedAt'])
+        && before.get('openOccurrence', null) != null
+        && completion.keys().hasOnly(['occurrenceId', 'completedByUid', 'completedAt', 'dueDate'])
+        && completion.occurrenceId == before.openOccurrence.id
+        && completion.get('dueDate', null) == before.openOccurrence.dueDate
+        && completion.completedByUid == request.auth.uid && completion.completedAt == request.time
+        && ((before.recurrence.type == 'once' && next.openOccurrence == null)
+          || (before.recurrence.type in ['weekly', 'every30Days']
+            && validOccurrence(next.openOccurrence, before.recurrence)
+            && next.openOccurrence.id != before.openOccurrence.id));
+    }
+    function undoCompletion() {
+      let before = resource.data;
+      let next = request.resource.data;
+      let completion = before.get('lastCompletion', null);
+      let restored = next.get('openOccurrence', null);
+      return next.diff(before).affectedKeys().hasOnly(['openOccurrence', 'lastCompletion', 'revision', 'updatedAt'])
+        && completion is map
+        && completion.keys().hasOnly(['occurrenceId', 'completedByUid', 'completedAt', 'dueDate'])
+        && completion.occurrenceId is string
+        && next.get('lastCompletion', null) == null
+        && restored is map
+        && restored.keys().hasOnly(['id', 'dueDate'])
+        && restored.id == completion.occurrenceId
+        && (!('dueDate' in completion) || restored.get('dueDate', null) == completion.dueDate)
+        && validOccurrence(restored, before.recurrence)
+        && ((before.recurrence.type == 'once' && before.get('openOccurrence', null) == null)
+          || (before.recurrence.type in ['weekly', 'every30Days']
+            && before.get('openOccurrence', null) != null));
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      match /memberships/{space} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['joinedAt', 'sourceInvite'])
+          && request.resource.data.joinedAt == request.time
+          && (
+            (request.resource.data.get('sourceInvite', null) == null && newSpaceAdmin(space, uid)
+              && matchingMembership(space, uid, null, 'admin'))
+            || (accepting(space, request.resource.data.sourceInvite, uid)
+              && matchingMembership(space, uid, request.resource.data.sourceInvite, 'member'))
+          );
+      }
+    }
+
+    match /spaces/{space} {
+      allow get: if activeMember(space);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'timeZone', 'pin', 'createdByUid', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 120
+        && request.resource.data.timeZone is string && request.resource.data.timeZone.size() >= 1 && request.resource.data.timeZone.size() <= 120
+        && request.resource.data.pin is string && request.resource.data.pin.matches('^[0-9]{6}$')
+        && request.resource.data.createdByUid == request.auth.uid
+        && request.resource.data.status == 'active' && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && matchingMembership(space, request.auth.uid, null, 'admin');
+
+      match /members/{uid} {
+        allow get: if (signedIn() && request.auth.uid == uid) || activeMember(space);
+        allow list: if activeMember(space);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['role', 'joinedAt', 'sourceInvite'])
+          && request.resource.data.joinedAt == request.time
+          && (
+            (request.resource.data.role == 'admin' && request.resource.data.get('sourceInvite', null) == null
+              && newSpaceAdmin(space, uid) && matchingMembership(space, uid, null, 'admin'))
+            || (request.resource.data.role == 'member' && accepting(space, request.resource.data.sourceInvite, uid)
+              && matchingMembership(space, uid, request.resource.data.sourceInvite, 'member'))
+          );
+      }
+
+      match /listDeletions/{list} {
+        allow read: if activeMember(space);
+        allow create: if activeMember(space)
+          && request.resource.data.keys().hasOnly(['status', 'title', 'createdAt'])
+          && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time
+          && get(listPath(space, list)).data.status == 'active'
+          && get(listPath(space, list)).data.title == request.resource.data.title
+          && getAfter(listPath(space, list)).data.status == 'deleting';
+        allow update: if activeMember(space) && resource.data.status == 'pending'
+          && request.resource.data.status == 'completed' && request.resource.data.completedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'title', 'completedAt'])
+          && !('title' in request.resource.data)
+          && get(listPath(space, list)).data.status == 'deleting'
+          && !existsAfter(listPath(space, list));
+      }
+
+      match /lists/{list} {
+        allow get: if activeMember(space) && (resource.data.status == 'active' || deletingList(space, list));
+        allow list: if activeMember(space) && resource.data.status == 'active';
+        allow create: if activeMember(space) && !existsAfter(deletionPath(space, list))
+          && request.resource.data.keys().hasOnly(['title', 'revision', 'status', 'createdAt', 'updatedAt'])
+          && title(request.resource.data.title) && request.resource.data.status == 'active'
+          && initialRevision(request.resource.data);
+        allow update: if activeMember(space) && resource.data.status == 'active' && advancedRevision()
+          && ((title(request.resource.data.title)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'revision', 'updatedAt']))
+            || (request.resource.data.status == 'deleting'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revision', 'updatedAt'])
+              && !exists(deletionPath(space, list))
+              && getAfter(deletionPath(space, list)).data.status == 'pending'));
+        allow delete: if activeMember(space) && deletingList(space, list)
+          && getAfter(deletionPath(space, list)).data.status == 'completed';
+
+        match /categories/{id} {
+          allow read: if activeMember(space)
+            && (get(listPath(space, list)).data.status == 'active' || deletingList(space, list));
+          allow create: if activeMember(space) && activeList(space, list)
+            && request.resource.data.keys().hasOnly(['name']) && title(request.resource.data.name);
+          allow delete: if activeMember(space) && deletingList(space, list);
+        }
+
+        match /tasks/{id} {
+          allow read: if activeMember(space)
+            && (get(listPath(space, list)).data.status == 'active' || deletingList(space, list));
+          allow create: if activeMember(space) && activeList(space, list)
+            && request.resource.data.keys().hasOnly(
+              ['title', 'categoryId', 'recurrence', 'openOccurrence', 'revision', 'createdAt', 'updatedAt'])
+            && title(request.resource.data.title) && validTaskCategory(request.resource.data, space, list)
+            && validSchedule(request.resource.data) && initialRevision(request.resource.data);
+          allow update: if activeMember(space) && activeList(space, list) && advancedRevision()
+            && title(request.resource.data.title) && validTaskCategory(request.resource.data, space, list)
+            && (editTask() || completeTask() || undoCompletion());
+          allow delete: if activeMember(space) && (get(listPath(space, list)).data.status == 'active'
+            || deletingList(space, list));
+        }
+      }
+    }
+
+    match /invites/{token} {
+      allow get: if signedIn() && validToken(token);
+      allow list: if admin(resource.data.spaceId);
+      allow create: if signedIn() && validToken(token)
+        && request.resource.data.keys().hasOnly(['spaceId', 'createdByUid', 'createdAt',
+          'revokedAt', 'acceptedAt', 'acceptedByUid'])
+        && admin(request.resource.data.spaceId)
+        && get(spacePath(request.resource.data.spaceId)).data.pin.matches('^[0-9]{6}$')
+        && request.resource.data.createdByUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.revokedAt == null && request.resource.data.acceptedAt == null
+        && request.resource.data.acceptedByUid == null;
+      allow update: if signedIn() && available(resource.data)
+        && (
+          (admin(resource.data.spaceId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
+            && request.resource.data.revokedAt == request.time)
+          || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedAt', 'acceptedByUid'])
+            && request.resource.data.acceptedAt == request.time
+            && request.resource.data.acceptedByUid == request.auth.uid
+            && validAcceptance(resource.data.spaceId, token, request.auth.uid)
+          )
+        );
+
+      function validAcceptance(space, token, uid) {
+        let path = proofPath(token, uid);
+        let target = get(spacePath(space)).data;
+        return target.status == 'active' && !exists(memberPath(space, uid)) && !exists(indexPath(space, uid))
+          && !exists(path) && getAfter(path).data.pin == target.pin
+          && matchingMembership(space, uid, token, 'member');
+      }
+
+      match /acceptance/{uid} {
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['pin'])
+          && request.resource.data.pin is string && request.resource.data.pin.matches('^[0-9]{6}$')
+          && accepting(get(invitePath(token)).data.spaceId, token, uid);
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+  }
+}

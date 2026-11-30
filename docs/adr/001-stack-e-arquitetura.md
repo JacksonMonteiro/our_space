@@ -17,3 +17,5 @@ As regras do Firestore autorizam o acesso aos dados do espaço conforme a associ
 Um backend próprio permite controlar a infraestrutura e os contratos de ponta a ponta, com mais trabalho para entregar e operar autenticação e tempo real. O Firebase reduz esse trabalho inicial e exige validar a integração nas duas plataformas. A escolha dos adaptadores, da linguagem das funções e da organização interna da apresentação fica para a integração.
 
 [Regras de segurança do Firestore](https://firebase.google.com/docs/firestore/security/get-started) · [Cloud Functions chamáveis](https://firebase.google.com/docs/functions/callable)
+
+A estratégia de execução para o piloto foi atualizada no [ADR 007](007-piloto-spark.md).

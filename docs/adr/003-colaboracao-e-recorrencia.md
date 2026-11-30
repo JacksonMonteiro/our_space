@@ -14,6 +14,8 @@ As opções iniciais são tarefa avulsa, semanal no dia escolhido e a cada 30 di
 
 A conclusão usa uma operação autenticada no servidor. Uma transação confirma que a conta é membro e que a ocorrência solicitada ainda é a ocorrência aberta. A conclusão e a gravação da próxima data acontecem juntas. Se outro membro já concluiu a ocorrência, a operação devolve o estado atualizado sem avançar novamente a recorrência.
 
+A pessoa também pode desfazer a conclusão exibida. A conclusão preserva o ID e o prazo anteriores em `lastCompletion`; a transação de reversão confirma esse ID, restaura a ocorrência anterior e remove o marcador de conclusão. Assim, tocar novamente conclui a mesma ocorrência pelo fluxo normal. Conclusões antigas sem prazo salvo tentam recuperar a data programada mais recente até o dia da conclusão. Se a tarefa estava em atraso por vários ciclos, o prazo original exato não pode ser reconstruído; conclusões novas sempre salvam esse dado.
+
 No piloto, os dois usuários operam no mesmo fuso. A política para espaços com membros em fusos diferentes fica em aberto.
 
 ## Alternativas e consequências
@@ -25,3 +27,5 @@ Pré-criar cada repetição exigiria reconciliar ocorrências acumuladas. Gerar 
 Uma tarefa semanal vence na segunda-feira da semana 1 e continua em atraso na segunda-feira da semana 2. Se um membro a concluir na terça-feira da semana 2, a próxima data é a segunda-feira da semana 3. Se dois membros concluírem a ocorrência ao mesmo tempo, o calendário avança uma única vez.
 
 [Transações do Firestore](https://firebase.google.com/docs/firestore/manage-data/transactions) · [Listeners do Firestore](https://firebase.google.com/docs/firestore/query-data/listen)
+
+A estratégia de execução para o piloto foi atualizada no [ADR 007](007-piloto-spark.md).

@@ -37,7 +37,7 @@ internal fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit) {
             modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
         )
         Text(
-            "Modo demonstração. Use um e-mail e uma senha de exemplo.",
+            "Entre com a conta provisionada para você.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
@@ -45,6 +45,7 @@ internal fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit) {
             onValueChange = { onAction(LoginAction.EditEmail(it)) },
             label = { Text("E-mail") },
             singleLine = true,
+            enabled = !state.submitting,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
         )
@@ -53,6 +54,7 @@ internal fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit) {
             onValueChange = { onAction(LoginAction.EditPassword(it)) },
             label = { Text("Senha") },
             singleLine = true,
+            enabled = !state.submitting,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             visualTransformation = if (state.passwordVisible) {
                 VisualTransformation.None
@@ -71,10 +73,10 @@ internal fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit) {
         }
         Button(
             onClick = { onAction(LoginAction.Submit) },
-            enabled = !state.submitted,
+            enabled = !state.submitting,
             modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
         ) {
-            Text("Entrar")
+            Text(if (state.submitting) "Entrando…" else "Entrar")
         }
     }
 }

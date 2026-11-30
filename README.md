@@ -5,14 +5,15 @@ O OurSpace é um app Android e iOS para casais de 20 a 35 anos organizarem a rot
 ## MVP
 
 - A equipe provisiona as duas contas do piloto. Cada pessoa entra com e-mail e senha, e o app mantém a sessão entre aberturas até o logout manual em condições normais.
-- Quem cria um espaço pode gerar e revogar um link de convite. O link é reconhecido pelo app, vale por até 24 horas e permite uma única entrada. Após o login e a validação do PIN do espaço, informado separadamente, o espaço aparece na tela inicial.
+- Administradores podem gerar e revogar um link de convite. O criador recebe esse papel ao criar o espaço. O link é reconhecido pelo app, vale por até 24 horas e permite uma única entrada. Após o login, o convite aparece na Home como pendente. O PIN, informado separadamente, é solicitado no primeiro aceite.
 - O espaço pode reunir mais de dois membros e conter várias listas. Todos os membros podem criar, editar e excluir listas e itens, criar categorias dentro da lista e concluir tarefas. Cada tarefa pode ter uma categoria opcional da própria lista.
-- As tarefas podem ser avulsas, semanais em um dia escolhido ou recorrentes a cada 30 dias. Uma tarefa recorrente mantém uma única pendência, mesmo que passe por datas futuras em atraso. Ao concluir, o app agenda a primeira data da regra posterior ao dia da conclusão. O atraso aparece na interface. Lembretes por notificação ficam para depois do MVP.
+- As tarefas podem ser avulsas, semanais em um dia escolhido ou recorrentes a cada 30 dias. Uma tarefa recorrente mantém uma única pendência, mesmo que passe por datas futuras em atraso. Ao concluir, o app agenda a primeira data da regra posterior ao dia da conclusão; se marcada por engano, a pessoa pode desfazer a conclusão e restaurar a ocorrência. O atraso aparece na interface. Lembretes por notificação ficam para depois do MVP.
+- Na lista, tarefas aparecem em **Pendentes** e **Concluídas**, agrupadas pelas frequências já disponíveis. Prazos são escolhidos em calendário e exibidos como `dd/mm/yyyy`; a persistência mantém `yyyy-MM-dd`.
 - A consulta e as alterações exigem conexão. Os dados compartilhados são atualizados em tempo real.
 
 ## Desenvolvimento
 
-O projeto já tem uma base **Kotlin Multiplatform com Compose Multiplatform**. Firebase Authentication, Cloud Firestore e Cloud Functions compõem a stack aprovada para o MVP e serão integrados durante a implementação.
+O projeto já tem uma base **Kotlin Multiplatform com Compose Multiplatform**. Firebase Authentication, Cloud Firestore e Cloud Functions compõem a stack do MVP.
 
 - `androidApp` e `iosApp` contêm os pontos de entrada das plataformas.
 - `shared/src/commonMain` contém o código compartilhado. `androidMain` e `iosMain` acomodam integrações específicas de cada plataforma.
@@ -26,9 +27,9 @@ Para compilar a base Android, use o Android Studio com o SDK indicado no [catál
 
 No macOS, abra `iosApp/iosApp.xcodeproj` no Xcode e selecione um simulador. Para executar os testes compartilhados no simulador iOS, use `./gradlew :shared:iosSimulatorArm64Test`.
 
-## Fluxo de demonstração
+## Integração Firebase
 
-O tema e a navegação com Navigation 3 são compartilhados. Na tela inicial, use um e-mail válido de exemplo, como `piloto@example.com`, e uma senha fictícia. Abra uma lista, conclua ou reabra um item e volte ao espaço para conferir a contagem. O login é local e as listas ficam em memória. Consulte o [registro da estrutura inicial](docs/estrutura-inicial.md) para retomar o trabalho.
+O Android usa Firebase Authentication e Firestore no Spark para criar espaços, gerenciar convites, listas e itens. Consulte a [execução local, validação e implantação](docs/integracao-firebase.md). O iOS tem sua integração Firebase planejada para a próxima entrega.
 
 ## Decisões de arquitetura
 
