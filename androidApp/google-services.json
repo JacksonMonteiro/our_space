@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "857195855411",
+    "project_id": "our-space-1115e",
+    "storage_bucket": "our-space-1115e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:857195855411:android:0d67e5940f2d48c99cad46",
+        "android_client_info": {
+          "package_name": "space.jacksonmonteiro.ourspace"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKXnLafJlkqcjgs9GLCLQR3veY4ge96KQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
