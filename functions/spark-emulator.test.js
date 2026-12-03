@@ -168,7 +168,7 @@ test("listas e tarefas Spark respeitam associação, revisões, conclusão únic
   await expect(get(outsider, task), 403);
   const complete = (actor, claimed = actor) => commit(actor, [patch(task, {
     revision: 2, openOccurrence: { id: `new-${actor.uid}`, dueDate: "2026-12-07" },
-    lastCompletion: { occurrenceId: "original", completedByUid: claimed.uid },
+    lastCompletion: { occurrenceId: "original", completedByUid: claimed.uid, dueDate: occurrence.dueDate },
   }, "updatedAt", "lastCompletion.completedAt")]);
   await expect(complete(guest, admin), 403);
   const completions = await Promise.all([complete(admin), complete(guest)]);
@@ -178,6 +178,38 @@ test("listas e tarefas Spark respeitam associação, revisões, conclusão únic
   await expect(commit(guest, [patch(task, { title: "Lavar louça", revision: 3 }, "updatedAt")]), 200);
   const edited = await expect(get(guest, task), 200);
   assert.deepEqual(edited.fields.openOccurrence, after.fields.openOccurrence);
+
+  const anchor = "2026-11-30";
+  const ruleCases = [
+    ["once", { type: "once" }, 200],
+    ["30-days", { type: "every30Days", startDate: anchor }, 200],
+    ["60-days", { type: "every60Days", startDate: anchor }, 200],
+    ...[1, 365, 0, 366, "45", null].map((intervalDays, i) => [
+      `custom-${i}`, { type: "custom", startDate: anchor, intervalDays }, i < 2 ? 200 : 403,
+    ]),
+  ];
+  for (const [id, recurrence, status] of ruleCases) {
+    const path = `${other}/tasks/${id}`;
+    await expect(commit(guest, [create(path, {
+      ...taskFields, categoryId: null, recurrence, openOccurrence: occurrence,
+    }, "createdAt", "updatedAt")]), status);
+    if (status !== 200) continue;
+    const before = await expect(get(admin, path), 200);
+    await expect(commit(guest, [patch(path, { title: "Editado", categoryId: "fora", revision: 2 }, "updatedAt")]), 200);
+    const after = await expect(get(admin, path), 200);
+    assert.deepEqual(after.fields.recurrence, before.fields.recurrence);
+    assert.deepEqual(after.fields.openOccurrence, before.fields.openOccurrence);
+    await expect(commit(guest, [patch(path, {
+      revision: 3,
+      openOccurrence: id === "once" ? null : { id: "next", dueDate: "2027-11-30" },
+      lastCompletion: { occurrenceId: occurrence.id, completedByUid: guest.uid, dueDate: anchor },
+    }, "updatedAt", "lastCompletion.completedAt")]), 200);
+    const undo = patch(path, { revision: 4, openOccurrence: occurrence }, "updatedAt");
+    undo.updateMask.fieldPaths.push("lastCompletion");
+    await expect(commit(guest, [undo]), 200);
+    const restored = await expect(get(admin, path), 200);
+    assert.deepEqual(restored.fields.openOccurrence, before.fields.openOccurrence);
+  }
 
   const extraTask = (i) => `${list}/tasks/extra-${i}`;
   for (let i = 0; i < 52; i += 4) {

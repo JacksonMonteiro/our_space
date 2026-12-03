@@ -2,6 +2,13 @@ package space.jacksonmonteiro.ourspace
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import android.util.Log
+import space.jacksonmonteiro.ourspace.features.timers.data.AndroidTimers
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.google.firebase.FirebaseApp
@@ -15,15 +22,32 @@ import space.jacksonmonteiro.ourspace.features.auth.data.FirebaseAuthRepository
 import space.jacksonmonteiro.ourspace.features.lists.data.FirestoreListRepository
 import space.jacksonmonteiro.ourspace.features.spaces.data.FirestoreSpaceRepository
 
-/** Entrega os adaptadores Android do Firebase à interface compartilhada. */
+/** Entrega os adaptadores Android de Firebase e temporizadores à interface compartilhada. */
 @Composable
 fun AndroidApp(
     pendingInvite: String?, useEmulator: Boolean, clearInvite: () -> Unit,
     emulatorHost: String, saveInvite: (String) -> Unit, shareInvite: (String) -> Unit,
+    inviteRevision: Int = 0,
 ) {
     val context = LocalContext.current.applicationContext
     val services = remember(useEmulator) { FirebaseServices.get(context, useEmulator, emulatorHost) }
-    App(services.auth, services.spaces, services.lists, pendingInvite, clearInvite, saveInvite, shareInvite)
+    val timers = remember(context) { AndroidTimers.get(context) }
+    val scope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            try {
+                timers.recover()
+                delay(AndroidTimers.DELIVERY_GRACE_MS)
+                timers.recover()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("TimerAlarm", "Falha ao restaurar temporizadores", e)
+            }
+        }
+    }
+    App(services.auth, services.spaces, services.lists, pendingInvite, clearInvite, saveInvite, shareInvite,
+        timers, timers::openSettings, inviteRevision)
 }
 
 /** Configura os SDKs uma vez antes de registrar os primeiros listeners. */

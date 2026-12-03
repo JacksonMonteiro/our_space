@@ -101,4 +101,32 @@ class TaskScheduleTest {
         assertFails { TaskSchedule(Recurrence.Weekly, null) }
         assertFails { TaskSchedule(Recurrence.Once, "2026-02-29") }
     }
+
+    @Test
+    fun extendedIntervalsRemainAnchoredAcrossYearsAndLateCompletion() {
+        val sixty = TaskSchedule(Recurrence.Every60Days, "2026-12-31")
+        assertEquals("2027-03-01", sixty.nextAfter("2027-02-28"))
+        assertEquals("2027-04-30", sixty.nextAfter("2027-03-15"))
+        assertEquals("2027-03-01", sixty.lastOnOrBefore("2027-03-15"))
+        assertEquals("2027-01-01", TaskSchedule(Recurrence.Custom, "2026-12-31", 1).nextAfter("2026-12-31"))
+        assertEquals("2028-02-29", TaskSchedule(Recurrence.Custom, "2027-03-01", 365).nextAfter("2027-03-01"))
+    }
+
+    @Test
+    fun customIntervalRequiresBoundsAndFirstDueDate() {
+        listOf(null, 0, -1, 366).forEach {
+            assertFails { TaskSchedule(Recurrence.Custom, "2026-12-31", it) }
+        }
+        assertFails { TaskSchedule(Recurrence.Custom, null, 45) }
+        assertFails { TaskSchedule(Recurrence.Every60Days, null) }
+        assertFails { TaskSchedule(Recurrence.Weekly, "2026-12-31", 45) }
+    }
+
+    @Test
+    fun customRecurrenceReturnsToPendingOnDueDate() {
+        val task = SpaceTask("custom", "Revisar", null, "custom", "next", "2027-01-02", 2, "previous", 45)
+        assertEquals(true, task.isCompletedOn("2027-01-01"))
+        assertEquals(false, task.isCompletedOn("2027-01-02"))
+        assertEquals(false, task.copy(dueDate = "2026-11-18", completedOccurrenceId = null).isCompletedOn("2027-01-01"))
+    }
 }

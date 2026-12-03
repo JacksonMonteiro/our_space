@@ -23,6 +23,7 @@ internal data class SpaceTask(
     val dueDate: String?,
     val revision: Long,
     val completedOccurrenceId: String?,
+    val intervalDays: Int? = null,
 )
 
 /** Informa se a tarefa deve aparecer como concluída na data corrente do espaço.

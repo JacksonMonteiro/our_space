@@ -18,6 +18,14 @@ flowchart TD
     PIN -->|PIN incorreto| PIN
     PIN -->|Convite indisponível ou cancelado pelo convidado| Espacos
     Convite -->|Não| Espacos
+    Espacos -->|Menu inferior no Android| Temporizadores["Temporizadores"]
+    Listas -->|Menu inferior| Temporizadores
+    Tarefas -->|Menu inferior| Temporizadores
+    NovoItem -->|Menu inferior| Temporizadores
+    Temporizadores -->|Espaços ou Voltar| Retomar["Retoma a tela anterior de Espaços"]
+    Temporizadores -->|Criar temporizador| NovoTemporizador["Digitar horas, minutos e segundos"]
+    NovoTemporizador -->|Voltar ou salvar| Temporizadores
+    Temporizadores -->|Recebe convite| Pendente
     Espacos -->|Criar espaço| Criar["Criar espaço"]
     Criar --> Listas
     Espacos -->|Abrir espaço| Listas
@@ -28,6 +36,12 @@ flowchart TD
     Membros -->|Administrador| Convidar["Gerar ou revogar convite"]
     Listas -->|Qualquer membro| EditarLista["Criar, editar ou excluir lista"]
     Listas --> Tarefas["Abrir lista de tarefas"]
+    Tarefas --> Pendentes["Aba Pendentes"]
+    Tarefas --> Concluidas["Aba Concluídas"]
+    Pendentes --> NovoItem["Tela Criar item"]
+    Concluidas --> NovoItem
+    NovoItem -->|Salvou| Pendentes
+    NovoItem -->|Voltar| Tarefas
     Tarefas --> EditarTarefa["Criar, editar, excluir ou concluir tarefa"]
     Tarefas --> Categoria["Criar categoria na lista"]
 ```

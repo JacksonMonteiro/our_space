@@ -29,6 +29,7 @@ internal class FirestoreListRepository(private val db: FirebaseFirestore) : List
             it.getString("recurrence.type") ?: "once", it.getString("openOccurrence.id"),
             it.getString("openOccurrence.dueDate"), it.getLong("revision") ?: 1,
             it.getString("lastCompletion.occurrenceId"),
+            it.getLong("recurrence.intervalDays")?.toInt(),
         )
     }
 
@@ -160,7 +161,8 @@ internal class FirestoreListRepository(private val db: FirebaseFirestore) : List
                 if (snapshot.getString("openOccurrence.id") != occurrenceId) return@runTransaction
                 val zone = checkNotNull(tx.get(ref(spaceId)).getString("timeZone"))
                 val recurrence = Recurrence.fromWire(checkNotNull(snapshot.getString("recurrence.type")))
-                val next = TaskSchedule(recurrence, snapshot.getString("recurrence.startDate")).nextAfter(todayIn(zone))
+                val next = TaskSchedule(recurrence, snapshot.getString("recurrence.startDate"),
+                    snapshot.getLong("recurrence.intervalDays")?.toInt()).nextAfter(todayIn(zone))
                 val stamp = FieldValue.serverTimestamp()
                 tx.update(item, mapOf(
                     "openOccurrence" to next?.let { mapOf("id" to nextId, "dueDate" to it) },
@@ -193,7 +195,8 @@ internal class FirestoreListRepository(private val db: FirebaseFirestore) : List
                     val completionDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
                         timeZone = TimeZone.getTimeZone(zone)
                     }.format(completedAt)
-                    dueDate = TaskSchedule(recurrence, snapshot.getString("recurrence.startDate"))
+                    dueDate = TaskSchedule(recurrence, snapshot.getString("recurrence.startDate"),
+                    snapshot.getLong("recurrence.intervalDays")?.toInt())
                         .lastOnOrBefore(completionDate)
                 }
                 check(recurrence == Recurrence.Once || dueDate != null) {
@@ -230,6 +233,7 @@ internal class FirestoreListRepository(private val db: FirebaseFirestore) : List
             put("type", recurrence.wire)
             if (recurrence != Recurrence.Once) put("startDate", checkNotNull(date))
             weekday?.let { put("weekday", it) }
+            intervalDays?.let { put("intervalDays", it) }
         }
         return mapOf("recurrence" to rule, "openOccurrence" to mapOf("id" to UUID.randomUUID().toString(), "dueDate" to date))
     }

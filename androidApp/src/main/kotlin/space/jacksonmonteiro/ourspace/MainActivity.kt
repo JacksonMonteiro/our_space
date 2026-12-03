@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 /** Hospeda a interface compartilhada e recebe links de convite do piloto. */
 class MainActivity : ComponentActivity() {
     private val inviteStore by lazy { getSharedPreferences("pending_invite", MODE_PRIVATE) }
+    private val inviteRevision = mutableStateOf(0)
     private val pendingInvite = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AndroidApp(
                 pendingInvite.value,
+                inviteRevision = inviteRevision.value,
                 useEmulator = BuildConfig.FIREBASE_EMULATOR,
                 emulatorHost = BuildConfig.FIREBASE_EMULATOR_HOST,
                 clearInvite = { storeInvite(null) },
@@ -44,6 +46,7 @@ class MainActivity : ComponentActivity() {
         inviteStore.edit().putString("token", token).apply()
     }
 
+    /** Registra cada abertura de link, inclusive quando o token já está pendente. */
     private fun receiveInvite(intent: Intent) {
         val uri = intent.data ?: return
         if (intent.action != Intent.ACTION_VIEW || uri.scheme != "ourspace" || uri.host != "invite") return
@@ -51,5 +54,6 @@ class MainActivity : ComponentActivity() {
         intent.putExtra("invite_handled", true)
         setIntent(intent)
         storeInvite(token)
+        inviteRevision.value++
     }
 }

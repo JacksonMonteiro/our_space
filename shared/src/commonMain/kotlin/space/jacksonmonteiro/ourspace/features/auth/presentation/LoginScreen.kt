@@ -30,7 +30,7 @@ internal fun LoginScreen(state: LoginUiState, onAction: (LoginAction) -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("OurSpace", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+        Text("Meu Espaço", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
         Text(
             "Entre no seu espaço",
             style = MaterialTheme.typography.headlineLarge,

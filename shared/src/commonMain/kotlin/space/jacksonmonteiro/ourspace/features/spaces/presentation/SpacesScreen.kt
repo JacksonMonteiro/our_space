@@ -158,11 +158,11 @@ private fun DashboardHeader(onLogout: () -> Unit) {
             modifier = Modifier.size(36.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text("O", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                Text("M", color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
             }
         }
         Text(
-            "OurSpace",
+            "Meu Espaço",
             Modifier.padding(start = 12.dp).weight(1f),
             style = MaterialTheme.typography.titleMedium,
         )

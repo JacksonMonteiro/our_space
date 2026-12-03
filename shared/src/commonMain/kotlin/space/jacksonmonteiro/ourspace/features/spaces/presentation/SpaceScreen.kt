@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ internal fun SpaceScreen(
     val operation by model.operations.collectAsStateWithLifecycle()
     val memberList = (members as? ReadState.Ready)?.value.orEmpty()
     val admin = memberList.any { it.uid == uid && it.admin }
-    var tab by remember(space.id) { mutableIntStateOf(0) }
+    var tab by rememberSaveable(space.id) { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var inviteLink by remember { mutableStateOf<String?>(null) }
     val fields = mapOf("spaceId" to space.id)

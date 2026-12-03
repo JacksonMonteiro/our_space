@@ -45,6 +45,9 @@ internal fun ListItemsScreen(
     uid: String,
     model: ListsViewModel,
     onBack: () -> Unit,
+    showCompleted: Boolean,
+    onSelectTab: (Boolean) -> Unit,
+    onCreate: () -> Unit,
 ) {
     val repository = model.repository
     val tasks by remember(spaceId, list.id) { repository.tasks(spaceId, list.id) }.read()
@@ -68,7 +71,11 @@ internal fun ListItemsScreen(
     val available = (tasks as? ReadState.Ready)?.value
     val pending = available?.filterNot { it.isCompletedOn(today) }.orEmpty()
     val completed = available?.filter { it.isCompletedOn(today) }.orEmpty()
-    val groups = listOf("once" to "Avulsas", "weekly" to "Semanais", "every30Days" to "A cada 30 dias")
+    val groups = listOf(
+        "once" to "Avulsas", "weekly" to "Semanais", "every30Days" to "A cada 30 dias",
+        "every60Days" to "A cada 60 dias", "custom" to "Recorrência personalizada",
+    )
+    val visibleTasks = if (showCompleted) completed else pending
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 800.dp).fillMaxWidth()) {
@@ -100,6 +107,10 @@ internal fun ListItemsScreen(
                 OperationMessage(operation)
             }
 
+            SecondaryTabRow(selectedTabIndex = if (showCompleted) 1 else 0) {
+                Tab(!showCompleted, onClick = { onSelectTab(false) }, text = { Text("Pendentes (${pending.size})") })
+                Tab(showCompleted, onClick = { onSelectTab(true) }, text = { Text("Concluídas (${completed.size})") })
+            }
             Box(
                 Modifier.widthIn(max = 800.dp).fillMaxWidth().weight(1f).align(Alignment.CenterHorizontally),
             ) {
@@ -109,29 +120,13 @@ internal fun ListItemsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item { ReadMessage(tasks) }
-                    if (available != null && available.isEmpty()) {
-                        item { EmptyStateCard("Esta lista ainda está vazia. Crie o primeiro item para começar.") }
-                    }
                     if (available != null) {
-                        item { TaskSectionHeader("Pendentes", pending.size, "pendentes") }
+                        if (visibleTasks.isEmpty()) item {
+                            EmptyStateCard(if (showCompleted) "Nenhum item concluído." else "Nenhum item pendente.")
+                        }
                         addTaskGroups(
-                            section = "Pendentes",
-                            sectionTasks = pending,
-                            groups = groups,
-                            categories = labels,
-                            today = today,
-                            busy = operation.busy,
-                            onToggle = { task ->
-                                if (task.isCompletedOn(today)) model.uncompleteTask(spaceId, list.id, task)
-                                else model.completeTask(spaceId, list.id, uid, task)
-                            },
-                            onEdit = { task -> editTask = task; dialog = "task" },
-                            onDelete = { deleteTask = it },
-                        )
-                        item { TaskSectionHeader("Concluídas", completed.size, "concluídas") }
-                        addTaskGroups(
-                            section = "Concluídas",
-                            sectionTasks = completed,
+                            section = if (showCompleted) "Concluídas" else "Pendentes",
+                            sectionTasks = visibleTasks,
                             groups = groups,
                             categories = labels,
                             today = today,
@@ -148,7 +143,7 @@ internal fun ListItemsScreen(
                 AppCreateButton(
                     label = "Criar item",
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp),
-                ) { editTask = null; dialog = "task" }
+                ) { model.clearError(); onCreate() }
             }
         }
     }
@@ -215,37 +210,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.addTaskGroups(
     }
 }
 
-/** Resume uma seção e anuncia seu total sem usar a cor como único indicador. */
-@Composable
-private fun TaskSectionHeader(title: String, count: Int, countLabel: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "$title, $count $countLabel" },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        CountBadge(count, countLabel)
-    }
-}
-
-/** Exibe uma contagem acessível para as seções de itens da lista. */
-@Composable
-private fun CountBadge(count: Int, label: String) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.semantics { contentDescription = "$count $label" },
-    ) {
-        Text(
-            count.toString(),
-            Modifier.defaultMinSize(minWidth = 32.dp, minHeight = 28.dp).padding(horizontal = 9.dp, vertical = 4.dp),
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
 /** Apresenta prazo, categoria, conclusão e ações de um item em um card. */
 @Composable
 private fun TaskCard(
@@ -272,6 +236,8 @@ private fun TaskCard(
         when (task.recurrence) {
             "weekly" -> add("Semanal")
             "every30Days" -> add("A cada 30 dias")
+            "every60Days" -> add("A cada 60 dias")
+            "custom" -> add("A cada ${task.intervalDays} dias")
         }
     }
 
@@ -321,7 +287,7 @@ private fun TaskCard(
 }
 
 /** Converte uma data ISO do Firestore para o formato de calendário da interface. */
-private fun formatDateForDisplay(isoDate: String): String = runCatching {
+internal fun formatDateForDisplay(isoDate: String): String = runCatching {
     val date = LocalDate.parse(isoDate)
     "%02d/%02d/%04d".format(date.day, date.month.ordinal + 1, date.year)
 }.getOrDefault(isoDate)
@@ -337,6 +303,7 @@ private fun TaskDialog(
     var category by remember { mutableStateOf(task?.categoryId.orEmpty()) }
     var date by remember { mutableStateOf(task?.dueDate.orEmpty()) }
     var recurrence by remember { mutableStateOf(task?.recurrence ?: "once") }
+    var interval by remember { mutableStateOf(task?.intervalDays?.toString().orEmpty()) }
     var reschedule by remember { mutableStateOf(task == null) }
     var showDatePicker by remember { mutableStateOf(false) }
     AlertDialog(
@@ -358,11 +325,12 @@ private fun TaskDialog(
                 if (reschedule) {
                     Text("Recorrência")
                     FlowRow {
-                        listOf("once" to "Avulso", "weekly" to "Semanal", "every30Days" to "A cada 30 dias")
+                        recurrenceOptions
                             .forEach { (value, label) ->
                                 FilterChip(recurrence == value, { recurrence = value }, label = { Text(label) })
                             }
                     }
+                    if (recurrence == "custom") IntervalField(interval, { interval = it }, operation.busy)
                     OutlinedTextField(
                         value = date.takeIf(String::isNotBlank)?.let(::formatDateForDisplay).orEmpty(),
                         onValueChange = {},
@@ -404,10 +372,12 @@ private fun TaskDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = !operation.busy && title.isNotBlank() && (!reschedule || recurrence == "once" || date.isNotBlank()),
+            TextButton(enabled = !operation.busy && title.isNotBlank() && (!reschedule || recurrence == "once" || date.isNotBlank()) &&
+                (!reschedule || recurrence != "custom" || validInterval(interval)),
                 onClick = {
                     val schedule = if (reschedule) ScheduleInput(
                         Recurrence.fromWire(recurrence), date.trim().ifEmpty { null },
+                        interval.toIntOrNull().takeIf { recurrence == "custom" },
                     ) else null
                     onSubmit(TaskInput(title, category.ifEmpty { null }, schedule))
                 }) { Text("Salvar") }

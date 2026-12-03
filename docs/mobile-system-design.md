@@ -1,8 +1,14 @@
-# Mobile System Design do OurSpace
+# Mobile System Design do Meu Espaço
 
-O MVP permite que casais de 20 a 35 anos organizem tarefas de casa em um espaço privado. A primeira jornada é criar o espaço, convidar outra pessoa pelo app e compartilhar uma lista de tarefas categorizadas, avulsas ou recorrentes.
+O MVP do Meu Espaço permite que casais de 20 a 35 anos organizem tarefas de casa em um espaço privado. A primeira jornada é criar o espaço, convidar outra pessoa pelo app e compartilhar uma lista de tarefas categorizadas, avulsas ou recorrentes.
 
 A regra de recorrência, o convite pelo app e as permissões de edição e conclusão foram definidos com o responsável pelo produto. As escolhas técnicas estão registradas nas [ADRs](adr/README.md). O repositório já tem a base Kotlin Multiplatform com Compose para Android e iOS.
+
+## Identidade da aplicação
+
+- O nome exibido no launcher e nas informações do app é **Meu Espaço** no Android e no iOS.
+- O ícone Android usa um símbolo geométrico de lar compartilhado, com fundo escuro e formas claras e verdes. A versão adaptativa inclui uma camada monocromática para os launchers que oferecem ícones temáticos; recursos por densidade cobrem versões anteriores.
+- O ícone do iOS permanece o recurso existente, pois a criação de ícone nesta entrega foi solicitada para Android.
 
 ## Jornada do MVP
 
@@ -13,20 +19,27 @@ A regra de recorrência, o convite pelo app e as permissões de edição e concl
 
 Cadastro público e recuperação de senha pelo app, listas de mercado com comportamento próprio, lembretes por push e escrita offline ficam para depois do piloto privado. O provisionamento e a recuperação assistida precisam estar disponíveis aos participantes do piloto.
 
+## Temporizadores no Android
+
+O menu inferior do Android fica visível em toda a sessão autenticada. Temporizadores abre sobre o caminho de Espaços. A aba Espaços ou o botão Voltar na raiz de Temporizadores retoma a tela e a aba da lista em que a pessoa estava. Um convite ainda leva à tela inicial de Espaços. A lista abre um destino próprio de criação, com duração digitável em três campos e nome opcional. O app retorna à lista após salvar e a contagem começa com uma ação explícita. Na lista, o temporizador pode ser iniciado, pausado, retomado, reiniciado ou excluído. A lista mostra o total salvo e os cartões apresentam a fase atual, a duração restante e sua proporção em relação à duração original, seguindo o [quadro Temporizadores · contagens](https://design.penpot.app/?screen=workspace&team-id=7cd71457-8d32-8044-8008-54cb9e759c9b&file-id=e7ca6b81-c0d3-8029-8009-06ca5d5be480&page-id=c85c2d50-5dee-807d-8009-09834dacfe66&board-id=c85c2d50-5dee-807d-8009-0983b5eab143). Formulário, estado e regras ficam na feature compartilhada. A composição Android fornece o DataStore e o alarme do sistema.
+
+A duração e o prazo ficam no aparelho, mesmo após logout. O alarme toca até a pessoa dispensá-lo ou por até dois minutos. Alarmes e notificações precisam de autorização do sistema. Após reinicialização do aparelho, prazos futuros são restaurados e os vencidos são concluídos em silêncio. Consulte a [decisão de persistência local](adr/008-temporizadores-locais.md).
+
 ## Regra de recorrência
 
 - **Semanal.** A pessoa escolhe o dia da semana. A primeira data deve cair nesse dia.
-- **A cada 30 dias.** A primeira data é a âncora. As próximas datas caem a intervalos de 30 dias corridos.
+- **A cada 30 ou 60 dias e personalizada.** O primeiro vencimento ancora a série. O intervalo personalizado vai de 1 a 365 dias corridos.
 - Cada tarefa tem no máximo uma ocorrência aberta. Ao passar do dia do vencimento no fuso do espaço, a ocorrência fica em atraso. Datas intermediárias preservam o vencimento original e não criam novas pendências.
-- Ao concluir, o servidor agenda a primeira data da regra estritamente posterior ao dia da conclusão no fuso do espaço. A nova ocorrência fica programada até a data prevista.
+- Ao concluir, o app agenda a primeira data da regra estritamente posterior ao dia da conclusão no fuso do espaço. A nova ocorrência fica programada até a data prevista.
 - Exemplo de aceite. Uma tarefa vence na segunda da semana 1. Na segunda da semana 2, continua atrasada desde a semana 1. Se for concluída na terça da semana 2, a próxima data é a segunda da semana 3.
 - Propostas do MVP. Alterar título ou categoria preserva a ocorrência aberta. Alterar a regra ou o vencimento reprograma explicitamente a ocorrência aberta a partir da data selecionada. Uma tarefa avulsa sem vencimento permanece pendente até ser concluída.
 
 ## Apresentação das tarefas
 
-- A lista separa tarefas **Pendentes** das **Concluídas**. Dentro de cada seção, mostra apenas os grupos que têm itens, usando as frequências existentes: **Avulsas**, **Semanais** e **A cada 30 dias**. Os prazos são ordenados dentro de cada grupo, com itens sem data no fim.
+- A lista abre em **Pendentes** e oferece a aba **Concluídas**, com contagem e estado vazio para cada uma. Cada aba mostra apenas os grupos de recorrência que contêm itens. Os prazos são ordenados dentro de cada grupo, com itens sem data no fim.
 - Tarefas avulsas concluídas permanecem em **Concluídas**. Para recorrências, a conclusão grava `lastCompletion` e cria a próxima `openOccurrence`; a UI mantém a tarefa em **Concluídas** enquanto a próxima data ainda é futura no fuso do espaço. No próprio dia previsto, ela passa a **Pendentes** e pode ser concluída novamente.
 - A caixa de seleção também permite desfazer uma conclusão. O app restaura o ID e o prazo da ocorrência anterior por transação, removendo `lastCompletion`. O próximo toque conclui a ocorrência restaurada. Conclusões novas guardam o prazo anterior para que a reversão preserve a data original.
+- **Criar item** abre uma tela própria a partir de qualquer aba. Voltar mantém a aba anterior e salvar retorna a Pendentes. O formulário mostra o campo de dias ao escolher Personalizada.
 - O prazo é escolhido por calendário. A interface mostra `dd/MM/yyyy`, enquanto o Firestore conserva a data civil ISO `yyyy-MM-dd`; a conversão do seletor usa UTC para não deslocar o dia por fuso horário.
 - A tela atualiza a data do espaço periodicamente enquanto está aberta. Isso aplica a mudança de seção sem gravação agendada no servidor, preservando o funcionamento no plano Spark.
 
@@ -73,3 +86,5 @@ Criação de espaço, convites e gerenciamento de listas e itens usam o SDK Fire
 - [Ponto de retomada da apresentação de tarefas](retomada-2026-11-30-tarefas.md)
 - [Ponto de retomada da migração do layout](retomada-2026-11-30-layout.md)
 - [Ponto de retomada da separação por feature](retomada-2026-11-30-features.md)
+- [Ponto de retomada da identidade do app](retomada-2026-12-02-identidade-app.md)
+- [Ponto de retomada dos temporizadores no Android](retomada-2026-12-02-temporizadores.md)

@@ -103,13 +103,22 @@ async function acceptInvite(uid, data, displayName) {
 }
 
 /** Converts user-supplied task scheduling data into persisted fields. */
+const fixedIntervals = new Map([["weekly", 7], ["every30Days", 30], ["every60Days", 60]]);
+
+/** Validates and builds the recurrence payload. */
 function schedule(data) {
   const type = data.recurrence;
-  if (!["once", "weekly", "every30Days"].includes(type)) invalid("Recorrência inválida.");
+  if (type !== "once" && type !== "custom" && !fixedIntervals.has(type)) invalid("Recorrência inválida.");
   const dueDate = data.dueDate ? date(data.dueDate) : null;
   if (type !== "once" && !dueDate) invalid("Informe o primeiro vencimento.");
   const recurrence = { type };
   if (type !== "once") recurrence.startDate = dueDate;
+  if (type === "custom") {
+    if (!Number.isInteger(data.intervalDays) || data.intervalDays < 1 || data.intervalDays > 365) {
+      invalid("Informe um intervalo de 1 a 365 dias.");
+    }
+    recurrence.intervalDays = data.intervalDays;
+  }
   if (type === "weekly") recurrence.weekday = ((dayNumber(dueDate) + 3) % 7 + 7) % 7 + 1;
   return { recurrence, openOccurrence: { id: randomUUID(), dueDate } };
 }
@@ -208,10 +217,11 @@ exports.spaceCommand = onCall(async ({ auth, data }) => {
     if (data.action !== "completeTask") invalid("Operação inválida.");
     if (item.openOccurrence?.id !== data.occurrenceId) return {};
     const type = item.recurrence.type;
-    const next = type === "once" ? null : nextDate(item.recurrence.startDate, type === "weekly" ? 7 : 30, localDate(current.timeZone));
+    const interval = type === "custom" ? item.recurrence.intervalDays : fixedIntervals.get(type);
+    const next = type === "once" ? null : nextDate(item.recurrence.startDate, interval, localDate(current.timeZone));
     tx.update(task, {
       openOccurrence: next ? { id: randomUUID(), dueDate: next } : null,
-      lastCompletion: { occurrenceId: data.occurrenceId, completedByUid: uid, completedAt: stamp() },
+      lastCompletion: { occurrenceId: data.occurrenceId, completedByUid: uid, completedAt: stamp(), dueDate: item.openOccurrence.dueDate },
       revision: item.revision + 1, updatedAt: stamp(),
     });
     return {};

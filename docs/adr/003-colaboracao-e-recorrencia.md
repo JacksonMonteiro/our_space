@@ -29,3 +29,9 @@ Uma tarefa semanal vence na segunda-feira da semana 1 e continua em atraso na se
 [Transações do Firestore](https://firebase.google.com/docs/firestore/manage-data/transactions) · [Listeners do Firestore](https://firebase.google.com/docs/firestore/query-data/listen)
 
 A estratégia de execução para o piloto foi atualizada no [ADR 007](007-piloto-spark.md).
+
+## Ampliação das recorrências
+
+`every60Days` usa uma âncora em `startDate`. `custom` usa a mesma âncora e registra `intervalDays` inteiro de 1 a 365. Os formatos anteriores continuam válidos e não exigem migração. A alteração de título ou categoria preserva a ocorrência e o agendamento. O cliente Spark e as Cloud Functions calculam a próxima data usando o mesmo intervalo em dias de calendário.
+
+No rollout, publique primeiro as regras compatíveis e atualize os participantes do piloto antes de usar as novas recorrências em listas compartilhadas. Clientes antigos podem deixar de processar esses itens ao tentar concluí-los.

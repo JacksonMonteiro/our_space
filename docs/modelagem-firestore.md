@@ -24,7 +24,7 @@ Os identificadores entre chaves são IDs de documento. Campos de auditoria e exp
 
 | Mapa da tarefa | Conteúdo |
 |---|---|
-| `recurrence` | `type` com `once`, `weekly` ou `every30Days`. Agendamentos recorrentes exigem `startDate`. `weekly` também exige `weekday` com valor ISO de 1 (segunda) a 7 (domingo), coerente com `startDate`. |
+| `recurrence` | `type` com `once`, `weekly`, `every30Days`, `every60Days` ou `custom`. O tipo `custom` exige `intervalDays` inteiro de 1 a 365. Agendamentos recorrentes exigem `startDate`. `weekly` também exige `weekday` com valor ISO de 1 (segunda) a 7 (domingo), coerente com `startDate`. |
 | `openOccurrence` | `id` (texto) e `dueDate` (data opcional para uma ocorrência avulsa). Sua ausência indica que a tarefa avulsa foi concluída. |
 | `lastCompletion` | `occurrenceId`, `completedByUid` (texto), `completedAt` (Timestamp) e `dueDate` (data ISO opcional). Guarda a última conclusão e o prazo anterior para permitir desfazê-la. Para uma tarefa avulsa sem prazo, `dueDate` é nulo. Se um documento legado não tem esse campo, o app tenta recuperar a data recorrente mais recente até a conclusão. |
 

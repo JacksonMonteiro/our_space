@@ -71,7 +71,10 @@ service cloud.firestore {
       return (rule.type == 'once' && rule.keys().hasOnly(['type']))
         || (rule.type == 'weekly' && rule.keys().hasOnly(['type', 'startDate', 'weekday'])
           && date(rule.startDate) && rule.weekday is int && rule.weekday >= 1 && rule.weekday <= 7)
-        || (rule.type == 'every30Days' && rule.keys().hasOnly(['type', 'startDate']) && date(rule.startDate));
+        || (rule.type in ['every30Days', 'every60Days'] && rule.keys().hasOnly(['type', 'startDate']) && date(rule.startDate))
+        || (rule.type == 'custom' && rule.keys().hasOnly(['type', 'startDate', 'intervalDays'])
+          && date(rule.startDate) && rule.intervalDays is int
+          && rule.intervalDays >= 1 && rule.intervalDays <= 365);
     }
     function validOccurrence(value, rule) {
       return value is map && value.keys().hasOnly(['id', 'dueDate'])
@@ -107,7 +110,7 @@ service cloud.firestore {
         && completion.get('dueDate', null) == before.openOccurrence.dueDate
         && completion.completedByUid == request.auth.uid && completion.completedAt == request.time
         && ((before.recurrence.type == 'once' && next.openOccurrence == null)
-          || (before.recurrence.type in ['weekly', 'every30Days']
+          || (before.recurrence.type in ['weekly', 'every30Days', 'every60Days', 'custom']
             && validOccurrence(next.openOccurrence, before.recurrence)
             && next.openOccurrence.id != before.openOccurrence.id));
     }
@@ -127,7 +130,7 @@ service cloud.firestore {
         && (!('dueDate' in completion) || restored.get('dueDate', null) == completion.dueDate)
         && validOccurrence(restored, before.recurrence)
         && ((before.recurrence.type == 'once' && before.get('openOccurrence', null) == null)
-          || (before.recurrence.type in ['weekly', 'every30Days']
+          || (before.recurrence.type in ['weekly', 'every30Days', 'every60Days', 'custom']
             && before.get('openOccurrence', null) != null));
     }
 

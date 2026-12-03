@@ -23,6 +23,7 @@ private val OurSpaceColors = darkColorScheme(
     surfaceContainer = Color(0xFF1C1C27),
     surfaceContainerHigh = Color(0xFF242431),
     onSurfaceVariant = Color(0xFFC4C3D0),
+    outlineVariant = Color(0xFF555563),
     outline = Color(0xFF878697),
 )
 

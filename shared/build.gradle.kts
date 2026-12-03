@@ -38,6 +38,7 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies {
+            implementation("androidx.datastore:datastore-preferences:1.1.7")
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.auth)
             implementation(libs.firebase.firestore)

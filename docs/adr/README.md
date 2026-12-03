@@ -9,5 +9,6 @@
 | [005 — Navegação compartilhada com Navigation 3](005-navegacao-compartilhada.md) | Aceito |
 | [006 — Modelagem de espaços e listas no Firestore](006-modelagem-firestore.md) | Aceito |
 | [007 — Piloto Spark com operações no aplicativo](007-piloto-spark.md) | Aceito para implementação |
+| [008 — Temporizadores locais no Android](008-temporizadores-locais.md) | Aceito |
 
 O [README do projeto](../../README.md) resume o MVP e os passos para executar a base do app.
